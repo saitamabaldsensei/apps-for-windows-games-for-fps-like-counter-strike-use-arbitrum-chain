@@ -1,0 +1,83 @@
+
+ // SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract ArmsArena {
+
+    address public owner;
+
+    struct Player {
+        uint256 wins;
+        uint256 losses;
+        uint256 rewards;
+    }
+
+    mapping(address => Player) public players;
+
+    event MatchCompleted(
+        address indexed winner,
+        address indexed loser,
+        uint256 reward
+    );
+
+    event RewardClaimed(
+        address indexed player,
+        uint256 amount
+    );
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    // Game server submits match results
+    function recordMatch(
+        address winner,
+        address loser,
+        uint256 reward
+    ) external {
+        require(msg.sender == owner, "Not authorized");
+        require(winner != loser, "Invalid players");
+        require(winner != address(0), "Invalid winner");
+        require(loser != address(0), "Invalid loser");
+
+        players[winner].wins++;
+        players[loser].losses++;
+
+        players[winner].rewards += reward;
+
+        emit MatchCompleted(winner, loser, reward);
+    }
+
+    // Player claims accumulated rewards
+    function claimReward() external {
+        uint256 amount = players[msg.sender].rewards;
+
+        require(amount > 0, "No rewards");
+
+        players[msg.sender].rewards = 0;
+
+        emit RewardClaimed(msg.sender, amount);
+    }
+
+    // Check player statistics
+    function getStats(address player)
+        external view
+        returns (
+            uint256 wins,
+            uint256 losses,
+            uint256 rewards
+        )
+    {
+        Player memory p = players[player];
+
+        return (p.wins, p.losses, p.rewards);
+    }
+
+    // Transfer contract ownership
+    function changeOwner(address newOwner) external {
+        require(msg.sender == owner, "Not authorized");
+        require(newOwner != address(0), "Invalid address");
+
+        owner = newOwner;
+    }
+}
